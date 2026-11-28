@@ -102,4 +102,18 @@
     <string name="battery_design_capacity_summary">%1$d mAh</string>
     <string name="battery_maximum_capacity">最大容量</string>
     <string name="battery_maximum_capacity_summary">%1$d mAh (%2$d%%)</string>
+
+    <!-- Translations added by Arlia-Etoile -->
+    <string name="battery_health_needs_replacement">需要更換</string>
+    <string name="battery_health_normal">正常</string>
+    <string name="battery_temperature_cold">溫度過低</string>
+    <string name="battery_temperature_hot">溫度過高</string>
+    <string name="battery_temperature_normal">溫度正常</string>
+    <string name="battery_voltage_normal">電壓正常</string>
+    <string name="battery_voltage_over">電壓過高</string>
+    <string name="battery_voltage_under">電壓過低</string>
+    <string name="local_app_backup_restore_summary">將 APK 和應用資料以普通 tar 歸檔儲存到內部儲存空間</string>
+    <string name="local_app_backup_restore_title">本地應用備份與恢復</string>
+    <string name="override_mock_location_summary">開啟後，應用將無法檢測到模擬位置</string>
+    <string name="override_mock_location_title">覆蓋模擬位置限制</string>
 </resources>
