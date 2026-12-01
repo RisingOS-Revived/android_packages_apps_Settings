@@ -21,7 +21,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.BatteryManager;
 
-import com.android.internal.os.PowerProfile;
 
 import com.android.settings.R;
 import com.android.settings.core.BasePreferenceController;
@@ -58,15 +57,11 @@ public class BatteryMaximumCapacityPreferenceController extends BasePreferenceCo
         Intent batteryIntent = BatteryUtils.getBatteryIntent(context);
         final int maxCapacityUah =
                 batteryIntent.getIntExtra(BatteryManager.EXTRA_MAXIMUM_CAPACITY, -1);
-        int designCapacityUah =
-                batteryIntent.getIntExtra(BatteryManager.EXTRA_DESIGN_CAPACITY, -1);
-        if (designCapacityUah <= 0) {
-            final PowerProfile profile = new PowerProfile(context);
-            designCapacityUah = (int) profile.getBatteryCapacity() * 1000;
-        }
+        int designCapacityMah =
+                BatteryDesignCapacityPreferenceController.getDesignCapacityMah(context);
 
-        if (maxCapacityUah > 0 && designCapacityUah > 0) {
-            return new int[] {maxCapacityUah / 1_000, designCapacityUah / 1_000};
+        if (maxCapacityUah >= 1_000 && designCapacityMah > 0) {
+            return new int[] {maxCapacityUah / 1_000, designCapacityMah};
         }
         return null;
     }
