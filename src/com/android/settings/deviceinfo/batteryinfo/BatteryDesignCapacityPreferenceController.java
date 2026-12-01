@@ -19,6 +19,7 @@ package com.android.settings.deviceinfo.batteryinfo;
 import android.content.Context;
 import android.content.Intent;
 import android.os.BatteryManager;
+import android.os.SystemProperties;
 
 import com.android.internal.os.PowerProfile;
 
@@ -43,19 +44,26 @@ public class BatteryDesignCapacityPreferenceController extends BasePreferenceCon
 
     @Override
     public CharSequence getSummary() {
-        Intent batteryIntent = BatteryUtils.getBatteryIntent(mContext);
-        int designCapacityUah =
-                batteryIntent.getIntExtra(BatteryManager.EXTRA_DESIGN_CAPACITY, -1);
-        if (designCapacityUah <= 0) {
-            final PowerProfile profile = new PowerProfile(mContext);
-            designCapacityUah = (int) profile.getBatteryCapacity() * 1000;
-        }
-
-        if (designCapacityUah > 0) {
-            int designCapacity = designCapacityUah / 1_000;
+        int designCapacity = getDesignCapacityMah(mContext);
+        if (designCapacity > 0) {
             return mContext.getString(R.string.battery_design_capacity_summary, designCapacity);
         }
 
         return mContext.getString(R.string.battery_design_capacity_not_available);
+    }
+    static int getDesignCapacityMah(Context context) {
+        // A maintainer-supplied value takes precedence over device-reported values.
+        int capacityMah = SystemProperties.getInt("ro.rising.battery_capacity", 0);
+        if (capacityMah > 0 && capacityMah <= 1_000_000) {
+            return capacityMah;
+        }
+
+        Intent batteryIntent = BatteryUtils.getBatteryIntent(context);
+        int capacityUah = batteryIntent.getIntExtra(BatteryManager.EXTRA_DESIGN_CAPACITY, -1);
+        if (capacityUah >= 1_000) {
+            return capacityUah / 1_000;
+        }
+
+        return (int) new PowerProfile(context).getBatteryCapacity();
     }
 }
