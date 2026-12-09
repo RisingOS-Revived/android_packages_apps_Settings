@@ -96,3 +96,6 @@
 
 # Keep StableKeyContract and its members as they are verified via reflection in tests.
 -keep class com.android.settings.contract.StableKeyContract { *; }
+
+# PartInfo is unparcelled from LineageParts, keep its layout untouched
+-keep class lineageos.preference.PartInfo { *; }
