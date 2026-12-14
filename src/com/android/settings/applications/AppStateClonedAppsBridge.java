@@ -24,12 +24,10 @@ import static com.android.settingslib.applications.ApplicationsState.AppFilter;
 import android.content.Context;
 import android.util.Log;
 
-import com.android.settings.Utils;
 import com.android.settingslib.applications.ApplicationsState;
 import com.android.settingslib.applications.AppUtils;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -48,12 +46,12 @@ public class AppStateClonedAppsBridge extends AppStateBaseBridge{
             Callback callback) {
         super(appState, callback);
         mContext = context;
-        mAllowedApps = AppUtils.getCloneableAppList(mContext);
+        mAllowedApps = AppUtils.getCloneableAppListStr(mContext);
     }
 
     @Override
     protected void loadAllExtraInfo() {
-        mCloneUserId = Utils.getCloneUserId(mContext);
+        mCloneUserId = AppUtils.getCloneUserId(mContext);
         if (mCloneUserId != -1) {
             mCloneProfileApps = mContext.getPackageManager()
                     .getInstalledPackagesAsUser(GET_ACTIVITIES,
