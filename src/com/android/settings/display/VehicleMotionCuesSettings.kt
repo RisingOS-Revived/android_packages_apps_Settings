@@ -84,9 +84,13 @@ class VehicleMotionCuesSettings : Fragment() {
             mutableStateOf(Settings.Secure.getInt(cr, "vehicle_motion_cues", 0) == 1)
         }
 
+        var cuesAuto by remember {
+            mutableStateOf(Settings.Secure.getInt(cr, "vehicle_motion_cues_auto", 0) == 1)
+        }
+
         var dotSize by remember {
             mutableStateOf(
-                Settings.Secure.getFloat(cr, "vehicle_motion_cues_dot_size", 10f)
+                Settings.Secure.getFloat(cr, "vehicle_motion_cues_dot_size", 5f)
             )
         }
 
@@ -98,7 +102,7 @@ class VehicleMotionCuesSettings : Fragment() {
 
         var dotCount by remember {
             mutableStateOf(
-                Settings.Secure.getInt(cr, "vehicle_motion_cues_dot_count", 14)
+                Settings.Secure.getInt(cr, "vehicle_motion_cues_dot_count", 10)
             )
         }
 
@@ -134,6 +138,20 @@ class VehicleMotionCuesSettings : Fragment() {
                 }
 
                 item {
+                    SwitchPreference(
+                        title = stringResource(R.string.vehicle_motion_cues_auto_title),
+                        summary = stringResource(R.string.vehicle_motion_cues_auto_summary),
+                        checked = cuesAuto,
+                        onCheckedChange = { newValue ->
+                            cuesAuto = newValue
+                            Settings.Secure.putInt(cr, "vehicle_motion_cues_auto", if (cuesAuto) 1 else 0)
+                        },
+                        enabled = cuesEnabled,
+                        position = PreferencePosition.Single
+                    )
+                }
+
+                item {
                     SliderPreference(
                         title = stringResource(R.string.vehicle_motion_cues_dot_size_title),
                         summary = stringResource(R.string.vehicle_motion_cues_dot_size_summary),
@@ -144,8 +162,9 @@ class VehicleMotionCuesSettings : Fragment() {
                         onValueChangeFinished = {
                             Settings.Secure.putFloat(cr, "vehicle_motion_cues_dot_size", dotSize)
                         },
-                        valueRange = 6f..24f,
-                        steps = 17,
+                        // Radius in dp: 5 is the default, 12 is a large dot.
+                        valueRange = 3f..12f,
+                        steps = 8,
                         displayValue = "${dotSize.roundToInt()}dp",
                         enabled = cuesEnabled,
                         position = PreferencePosition.Single
@@ -245,35 +264,28 @@ class VehicleMotionCuesSettings : Fragment() {
                             val w = size.width
                             val h = size.height
 
+                            // Scaled-down copy of the real overlay: solid dots with a soft
+                            // shadow, all moving together (no per-dot drift).
                             val radius = (dotSize * 0.6f).dp.toPx()
-                            val paintColor = Color.White.copy(alpha = 0.6f)
+                            val dotColor = Color.White.copy(alpha = 0.95f)
+                            val shadowColor = Color.Black.copy(alpha = 0.25f)
+                            val shadowRadius = radius + 1.5f.dp.toPx()
 
-                            val leftMarginPx = 16f.dp.toPx()
-                            val topMarginPx = 48f.dp.toPx()
-                            val bottomMarginPx = 48f.dp.toPx()
+                            val sideMarginPx = 9f.dp.toPx()
+                            val topMarginPx = 22f.dp.toPx()
+                            val bottomMarginPx = 22f.dp.toPx()
                             val usableHeight = h - topMarginPx - bottomMarginPx
 
                             val dotsPerSide = dotCount / 2
                             if (dotsPerSide > 0) {
                                 val divisor = (dotsPerSide - 1).coerceAtLeast(1).toFloat()
                                 for (i in 0 until dotsPerSide) {
-                                    val py = topMarginPx + usableHeight * (i / divisor)
-                                    
-                                    val driftXLeft = if (enabled) sin(tAngle * 1.5f + i) * 6f.dp.toPx() else 0f
-                                    val driftYLeft = if (enabled) sin(tAngle * 1.0f + i * 1.5f) * 6f.dp.toPx() else 0f
-                                    drawCircle(
-                                        color = paintColor,
-                                        radius = radius,
-                                        center = Offset(leftMarginPx + dxOffset + driftXLeft, py + dyOffset + driftYLeft)
-                                    )
-
-                                    val driftXRight = if (enabled) sin(tAngle * 1.5f + (i + dotsPerSide)) * 6f.dp.toPx() else 0f
-                                    val driftYRight = if (enabled) sin(tAngle * 1.0f + (i + dotsPerSide) * 1.5f) * 6f.dp.toPx() else 0f
-                                    drawCircle(
-                                        color = paintColor,
-                                        radius = radius,
-                                        center = Offset((w - leftMarginPx) + dxOffset + driftXRight, py + dyOffset + driftYRight)
-                                    )
+                                    val py = topMarginPx + usableHeight * (i / divisor) + dyOffset
+                                    for (px in listOf(sideMarginPx, w - sideMarginPx)) {
+                                        val center = Offset(px + dxOffset, py)
+                                        drawCircle(shadowColor, shadowRadius, center)
+                                        drawCircle(dotColor, radius, center)
+                                    }
                                 }
                             }
                         }

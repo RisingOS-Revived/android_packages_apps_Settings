@@ -273,4 +273,8 @@
     <string name="blur_rim_style_directional">Directional glass</string>
     <string name="blur_rim_strength_title">Highlight strength</string>
     <string name="blur_rim_light_angle_title">Light angle</string>
+
+    <!-- Vehicle Motion Cues: automatic mode -->
+    <string name="vehicle_motion_cues_auto_title">Automatic</string>
+    <string name="vehicle_motion_cues_auto_summary">Only show the dots when a moving vehicle is detected</string>
 </resources>
