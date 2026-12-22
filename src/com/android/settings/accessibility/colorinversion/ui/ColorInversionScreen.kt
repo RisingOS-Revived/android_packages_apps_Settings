@@ -46,7 +46,7 @@ import com.android.settingslib.metadata.ProvidePreferenceScreen
 import com.android.settingslib.metadata.preferenceHierarchy
 import kotlinx.coroutines.CoroutineScope
 import com.android.settingslib.metadata.preferencesapi.PreferencesApiScreen.Companion.APP_FUNCTION_UNCATEGORIZED
-import com.android.settingslib.metadata.preferencesapi.preconditions.PreconditionStability
+import com.android.settingslib.metadata.preferencesapi.Stability
 
 @ProvidePreferenceScreen(ColorInversionScreen.KEY)
 open class ColorInversionScreen :
@@ -100,8 +100,8 @@ open class ColorInversionScreen :
         context.resources.getBoolean(
             com.android.internal.R.bool.config_displayInversionAvailable)
 
-    override fun getAvailabilityStability(): PreconditionStability =
-        PreconditionStability.STABLE_UNTIL_APK_UPDATE
+    override fun getAvailabilityStability(): Stability =
+        Stability.STABLE_UNTIL_APK_UPDATE
 
     override fun onCreate(context: PreferenceLifecycleContext) {
         if (isEntryPoint(context)) {
