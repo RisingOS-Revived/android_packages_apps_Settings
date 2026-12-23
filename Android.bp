@@ -160,6 +160,7 @@ android_library {
         "tflite_support_java",
         "tensorflow-lite-gpu",
         "tensorflow-lite-gpu-api",
+        "monet",
 
         // Axion dependencies
         "ax_compose",
