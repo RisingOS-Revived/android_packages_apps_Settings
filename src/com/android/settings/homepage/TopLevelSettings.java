@@ -62,6 +62,7 @@ import com.android.settings.search.BaseSearchIndexProvider;
 import com.android.settings.support.SupportPreferenceController;
 import com.android.settings.utils.ContextUtilsKt;
 import com.android.settings.utils.DesktopSettingsUtils;
+import com.android.settings.widget.GoogleHomepagePreference;
 import com.android.settings.widget.HomepagePreference;
 import com.android.settings.widget.HomepagePreferenceLayoutHelper;
 import com.android.settings.widget.HomepagePreferenceLayoutHelper.HomepagePreferenceLayout;
@@ -81,6 +82,18 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
 
     @VisibleForTesting
     static final String PREF_KEY_SUPPORT = "top_level_support";
+
+    private static final String GOOGLE_PACKAGE = "com.google.android.gms";
+    private static final String ACCOUNT_CATEGORY = "top_level_account_category";
+    private static final String PERSONAL_CATEGORY = "top_level_security_privacy_category";
+    // Categories of the new Rising Style that take no room when they are empty
+    private static final List<String> RISING_SECTIONS = List.of(
+            ACCOUNT_CATEGORY,
+            "top_level_connectivity_category",
+            "top_level_personalize_category",
+            "top_level_system_category",
+            PERSONAL_CATEGORY,
+            "top_level_support_category");
 
     private int mDashBoardStyle;
 
@@ -155,7 +168,9 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
         }
 
         switch (mDashBoardStyle) {
-            case 0:
+            case SettingsHomepageActivity.STYLE_RISING:
+                return R.xml.top_level_settings_rising_new;
+            case 3:
                 return R.xml.top_level_settings_expressive_rising;
             case 1:
                 return R.xml.top_level_settings_expressive;
@@ -541,7 +556,92 @@ public class TopLevelSettings extends DashboardFragment implements SplitLayoutLi
 
     @Override
     protected Preference createPreference(Tile tile) {
+        if (isNewRisingStyle()
+                && TextUtils.equals(tile.getPackageName(), GOOGLE_PACKAGE)
+                && TextUtils.equals(tile.getGroupKey(), ACCOUNT_CATEGORY)
+                && findGooglePreference() == null) {
+            return new GoogleHomepagePreference(getPrefContext());
+        }
         return new HomepagePreference(getPrefContext());
+    }
+
+    @Override
+    protected void refreshDashboardTiles(String tag) {
+        super.refreshDashboardTiles(tag);
+        placeGooglePreference();
+        updateRisingSections();
+    }
+
+    @Override
+    public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
+        super.onCreatePreferences(savedInstanceState, rootKey);
+        updateRisingSections();
+    }
+
+    @Override
+    protected void updatePreferenceStates() {
+        super.updatePreferenceStates();
+        updateRisingSections();
+    }
+
+    private boolean isNewRisingStyle() {
+        return getPreferenceScreenResId() == R.xml.top_level_settings_rising_new;
+    }
+
+    @Nullable
+    private Preference findGooglePreference() {
+        final PreferenceScreen screen = getPreferenceScreen();
+        return screen == null ? null : findGooglePreference(screen);
+    }
+
+    @Nullable
+    private static Preference findGooglePreference(PreferenceGroup group) {
+        for (int i = 0; i < group.getPreferenceCount(); i++) {
+            final Preference preference = group.getPreference(i);
+            if (preference instanceof GoogleHomepagePreference) {
+                return preference;
+            }
+            if (preference instanceof PreferenceGroup) {
+                final Preference found = findGooglePreference((PreferenceGroup) preference);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The Google app puts its entry in the account category: moves it to the Personal one. */
+    private void placeGooglePreference() {
+        final Preference google = findGooglePreference();
+        if (google == null) {
+            return;
+        }
+        final PreferenceCategory personal = findPreference(PERSONAL_CATEGORY);
+        final PreferenceGroup current = google.getParent();
+        if (personal == null || current == null || current == personal) {
+            return;
+        }
+        current.removePreference(google);
+        personal.addPreference(google);
+    }
+
+    /** Hides the title and the space of a category that has nothing to show. */
+    private void updateRisingSections() {
+        if (getPreferenceScreen() == null || !isNewRisingStyle()) {
+            return;
+        }
+        for (String key : RISING_SECTIONS) {
+            final PreferenceCategory section = findPreference(key);
+            if (section == null) {
+                continue;
+            }
+            boolean hasItems = false;
+            for (int i = 0; i < section.getPreferenceCount() && !hasItems; i++) {
+                hasItems = section.getPreference(i).isVisible();
+            }
+            section.setVisible(hasItems);
+        }
     }
 
     void reloadHighlightMenuKey() {

@@ -45,6 +45,7 @@ import android.util.Log;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.ViewOutlineProvider;
+import android.view.ViewStub;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
@@ -59,6 +60,7 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
+import androidx.preference.Preference;
 import androidx.window.embedding.SplitController;
 import androidx.window.embedding.SplitInfo;
 import androidx.window.embedding.SplitRule;
@@ -74,6 +76,7 @@ import com.android.settings.activityembedding.ActivityEmbeddingUtils;
 import com.android.settings.activityembedding.EmbeddedDeepLinkUtils;
 import com.android.settings.core.CategoryMixin;
 import com.android.settings.core.FeatureFlags;
+import com.android.settings.core.SubSettingLauncher;
 import com.android.settings.flags.Flags;
 import com.android.settings.homepage.contextualcards.ContextualCardsFragment;
 import com.android.settings.overlay.FeatureFactory;
@@ -85,7 +88,10 @@ import com.android.settingslib.widget.SettingsThemeHelper;
 
 import com.google.android.setupcompat.util.WizardManagerHelper;
 
+import com.android.settings.utils.HomePillView;
+import com.android.settings.utils.HomeStatsPreference;
 import com.android.settings.utils.UserUtils;
+import com.rising.settings.PersonalizationsFragment;
 
 import java.net.URISyntaxException;
 import java.util.List;
@@ -116,6 +122,10 @@ public class SettingsHomepageActivity extends FragmentActivity implements
     static final int DEFAULT_HIGHLIGHT_MENU_KEY = R.string.menu_key_network;
     private static final long HOMEPAGE_LOADING_TIMEOUT_MS = 300;
 
+    // Value of settings_dashboard_style for the new Rising Style
+    static final int STYLE_RISING = 0;
+    private static final String HOME_STATS_KEY = "first_settings_circle_cards";
+
     private TopLevelSettings mMainFragment;
     private View mHomepageView;
     private View mSuggestionView;
@@ -131,6 +141,10 @@ public class SettingsHomepageActivity extends FragmentActivity implements
     private SplitControllerCallbackAdapter mSplitControllerAdapter;
     private SplitInfoCallback mCallback;
     private boolean mAllowUpdateSuggestion = true;
+
+    // Only in the new Rising Style
+    private HomePillView mHomePill;
+    private boolean mPlayIntro;
 
     /** A listener receiving homepage loaded events. */
     public interface HomepageLoadedListener {
@@ -181,6 +195,7 @@ public class SettingsHomepageActivity extends FragmentActivity implements
         mLoadedListeners.forEach(listener -> listener.onHomepageLoaded());
         mLoadedListeners.clear();
         homepageView.setVisibility(View.VISIBLE);
+        playIntro();
     }
 
     /** Returns the main content fragment */
@@ -268,6 +283,9 @@ public class SettingsHomepageActivity extends FragmentActivity implements
 
         mIsTwoPane = ActivityEmbeddingUtils.isAlreadyEmbedded(this);
 
+        updateHomepageHeader();
+        // Only when the app opens, not when it comes back or is created again
+        mPlayIntro = savedInstanceState == null;
         initHomepageContainer();
         updateHomepageBackground();
         mLoadedListeners = new ArraySet<>();
@@ -314,6 +332,11 @@ public class SettingsHomepageActivity extends FragmentActivity implements
         updateSplitLayout();
 
         enableTaskLocaleOverride();
+
+        if (mHomepageView == null) {
+            // Nothing to wait for: showHomepageWithSuggestion() will not be called
+            getWindow().getDecorView().post(this::playIntro);
+        }
     }
 
     @Override
@@ -341,6 +364,9 @@ public class SettingsHomepageActivity extends FragmentActivity implements
     protected void onStop() {
         super.onStop();
         mAllowUpdateSuggestion = true;
+        if (mHomePill != null) {
+            mHomePill.finishIntro();
+        }
         if (mSplitControllerAdapter != null && mCallback != null) {
             mSplitControllerAdapter.removeSplitListener(mCallback);
             mCallback = null;
@@ -485,9 +511,63 @@ public class SettingsHomepageActivity extends FragmentActivity implements
         final boolean newTwoPaneState = ActivityEmbeddingUtils.isAlreadyEmbedded(this);
         if (mIsTwoPane != newTwoPaneState) {
             mIsTwoPane = newTwoPaneState;
+            updateHomepageHeader();
             updateHomepageBackground();
         }
         updateSplitLayout();
+    }
+
+    /** Loads the header of the current style. Two-pane always uses the regular one. */
+    private void updateHomepageHeader() {
+        final int style = android.provider.Settings.System.getIntForUser(getContentResolver(),
+                com.rising.settings.fragments.ui.Settings.SETTINGS_DASHBOARD_STYLE,
+                STYLE_RISING, UserHandle.USER_CURRENT);
+        final boolean rising = style == STYLE_RISING && !mIsTwoPane;
+        showHeader(R.id.homepage_header_stub, R.id.homepage_header, !rising);
+        showHeader(R.id.home_header_rising_stub, R.id.home_header_rising, rising);
+
+        if (rising && mHomePill == null) {
+            mHomePill = findViewById(R.id.home_pill);
+            mHomePill.setOnArrowClickListener(v -> openRisingSettings());
+        }
+    }
+
+    private void showHeader(int stubId, int headerId, boolean show) {
+        final ViewStub stub = findViewById(stubId);
+        if (stub != null) {
+            if (show) {
+                stub.inflate();
+            }
+            return;
+        }
+        findViewById(headerId).setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
+    /** Same as the entry of the list that the arrow replaces. */
+    private void openRisingSettings() {
+        ActivityEmbeddingRulesController.registerSubSettingsPairRule(this, true /* clearTop */);
+        new SubSettingLauncher(this)
+                .setDestination(PersonalizationsFragment.class.getName())
+                .setSourceMetricsCategory(SettingsEnums.DASHBOARD_SUMMARY)
+                .setTitleRes(R.string.rising_settings_title)
+                .setIsSecondLayerPage(true)
+                .launch();
+    }
+
+    /** The pill and the bars of the cards share the same clock. */
+    private void playIntro() {
+        if (!mPlayIntro) {
+            return;
+        }
+        mPlayIntro = false;
+        if (mHomePill == null || mIsTwoPane) {
+            return;
+        }
+        final Preference stats = mMainFragment == null
+                || mMainFragment.getPreferenceScreen() == null
+                        ? null : mMainFragment.findPreference(HOME_STATS_KEY);
+        mHomePill.playIntro(stats instanceof HomeStatsPreference
+                ? (HomeStatsPreference) stats : null);
     }
 
     private void updateHomepageBackground() {
