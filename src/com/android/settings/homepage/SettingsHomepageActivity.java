@@ -44,6 +44,7 @@ import android.util.FeatureFlagUtils;
 import android.util.Log;
 import android.graphics.drawable.Drawable;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.ViewStub;
 import android.view.Window;
@@ -51,6 +52,7 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 
 import androidx.annotation.VisibleForTesting;
+import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.graphics.Insets;
 import androidx.core.util.Consumer;
 import androidx.core.view.ViewCompat;
@@ -294,6 +296,7 @@ public class SettingsHomepageActivity extends FragmentActivity implements
 
         initSearchBarView();
         initSearchBarBlur();
+        initCollapsingHeader();
 
         getLifecycle().addObserver(new HideNonSystemOverlayMixin(this));
         mCategoryMixin = new CategoryMixin(this);
@@ -474,6 +477,81 @@ public class SettingsHomepageActivity extends FragmentActivity implements
                 });
     }
 
+    private void initCollapsingHeader() {
+        final androidx.core.widget.NestedScrollView scrollView =
+                findViewById(R.id.main_content_scrollable_container);
+        final View fade = addTopFade(scrollView);
+        final float fadeInRange = 48 * getResources().getDisplayMetrics().density;
+        scrollView.setOnScrollChangeListener(
+                (androidx.core.widget.NestedScrollView.OnScrollChangeListener)
+                        (v, x, y, oldX, oldY) -> {
+                            fade.setTranslationY(scrollView.getTop());
+                            fade.setAlpha(Math.min(1f, y / fadeInRange));
+                            placeHomePill();
+                        });
+    }
+
+    private View addTopFade(View scrollView) {
+        final CoordinatorLayout root = findViewById(R.id.settings_homepage_container);
+        final android.util.TypedValue value = new android.util.TypedValue();
+        getTheme().resolveAttribute(android.R.attr.colorBackground, value, true);
+        final int color = value.data;
+
+        final View fade = new View(this);
+        fade.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[] {color, color & 0x00ffffff}));
+        fade.setAlpha(0f);
+
+        View container = scrollView;
+        while (container.getParent() != root) {
+            container = (View) container.getParent();
+        }
+        root.addView(fade, root.indexOfChild(container) + 1, new CoordinatorLayout.LayoutParams(
+                CoordinatorLayout.LayoutParams.MATCH_PARENT,
+                Math.round(72 * getResources().getDisplayMetrics().density)));
+        return fade;
+    }
+
+    private void detachHomePill() {
+        final ViewGroup header = findViewById(R.id.home_header_rising);
+        final CoordinatorLayout root = findViewById(R.id.settings_homepage_container);
+        final ViewGroup.MarginLayoutParams headerParams =
+                (ViewGroup.MarginLayoutParams) header.getLayoutParams();
+        final ViewGroup.MarginLayoutParams pillParams =
+                (ViewGroup.MarginLayoutParams) mHomePill.getLayoutParams();
+
+        header.setMinimumHeight(pillParams.height);
+        header.removeView(mHomePill);
+
+        final CoordinatorLayout.LayoutParams params = new CoordinatorLayout.LayoutParams(
+                CoordinatorLayout.LayoutParams.MATCH_PARENT, pillParams.height);
+        params.setMarginStart(headerParams.getMarginStart() + pillParams.getMarginStart());
+        params.setMarginEnd(headerParams.getMarginEnd() + pillParams.getMarginEnd());
+        root.addView(mHomePill, params);
+
+        header.addOnLayoutChangeListener(
+                (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
+                        placeHomePill());
+    }
+
+    private void placeHomePill() {
+        final View header = findViewById(R.id.home_header_rising);
+        if (mHomePill == null || header == null || header.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        final View scrollView = findViewById(R.id.main_content_scrollable_container);
+        final float gap = 16 * getResources().getDisplayMetrics().density;
+        final float headerTop = header.getTop() - scrollView.getScrollY();
+        final float inHeader = (header.getHeight() - mHomePill.getLayoutParams().height) / 2f;
+        mHomePill.setTranslationY(Math.round(
+                scrollView.getTop() + Math.max(gap, headerTop) + inHeader));
+
+        final float stuck = Math.max(0f, gap - headerTop);
+        header.findViewById(R.id.home_title).setAlpha(
+                Math.max(0f, 1f - stuck / Math.max(1, header.getHeight())));
+    }
+
     private void initSearchBarView() {
         View toolbar = findViewById(R.id.search_action_bar);
         FeatureFactory.getFeatureFactory().getSearchFeatureProvider()
@@ -523,12 +601,16 @@ public class SettingsHomepageActivity extends FragmentActivity implements
                 com.rising.settings.fragments.ui.Settings.SETTINGS_DASHBOARD_STYLE,
                 STYLE_RISING, UserHandle.USER_CURRENT);
         final boolean rising = style == STYLE_RISING && !mIsTwoPane;
-        showHeader(R.id.homepage_header_stub, R.id.homepage_header, !rising);
-        showHeader(R.id.home_header_rising_stub, R.id.home_header_rising, rising);
-
-        if (rising && mHomePill == null) {
+        if (style == STYLE_RISING && mHomePill == null) {
+            showHeader(R.id.home_header_rising_stub, R.id.home_header_rising, true);
             mHomePill = findViewById(R.id.home_pill);
             mHomePill.setOnArrowClickListener(v -> openRisingSettings());
+            detachHomePill();
+        }
+        showHeader(R.id.homepage_header_stub, R.id.homepage_header, !rising);
+        showHeader(R.id.home_header_rising_stub, R.id.home_header_rising, rising);
+        if (mHomePill != null) {
+            mHomePill.setVisibility(rising ? View.VISIBLE : View.GONE);
         }
     }
 
@@ -584,6 +666,7 @@ public class SettingsHomepageActivity extends FragmentActivity implements
 
         // Update content background.
         findViewById(android.R.id.content).setBackgroundColor(color);
+        findViewById(R.id.homepage_collapsed_title).setBackgroundColor(color);
         // Note: app_bar_container background is intentionally left transparent (set in XML)
         // so the blurred search bar shows the scrolling content behind it.
     }

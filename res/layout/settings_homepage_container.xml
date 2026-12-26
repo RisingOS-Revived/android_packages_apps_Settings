@@ -93,6 +93,20 @@
 
     </eightbitlab.com.blurview.BlurTarget>
 
+    <TextView
+        android:id="@+id/homepage_collapsed_title"
+        android:visibility="gone"
+        android:layout_width="match_parent"
+        android:layout_height="?android:attr/actionBarSize"
+        android:paddingStart="24dp"
+        android:gravity="center_vertical"
+        android:text="@string/settings_label"
+        android:textSize="22sp"
+        android:textColor="?android:attr/textColorPrimary"
+        android:background="?android:attr/colorBackground"
+        android:importantForAccessibility="no"
+        android:alpha="0" />
+
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/app_bar"
         android:layout_width="match_parent"
