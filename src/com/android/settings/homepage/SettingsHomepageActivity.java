@@ -294,6 +294,7 @@ public class SettingsHomepageActivity extends FragmentActivity implements
 
         initSearchBarView();
         initSearchBarBlur();
+        initCollapsingHeader();
 
         getLifecycle().addObserver(new HideNonSystemOverlayMixin(this));
         mCategoryMixin = new CategoryMixin(this);
@@ -474,6 +475,27 @@ public class SettingsHomepageActivity extends FragmentActivity implements
                 });
     }
 
+    private void initCollapsingHeader() {
+        final androidx.core.widget.NestedScrollView scrollView =
+                findViewById(R.id.main_content_scrollable_container);
+        final float gap = 16 * getResources().getDisplayMetrics().density;
+
+        scrollView.setOnScrollChangeListener(
+                (androidx.core.widget.NestedScrollView.OnScrollChangeListener)
+                        (v, x, y, oldX, oldY) -> {
+                            final View header = findViewById(R.id.home_header_rising);
+                            if (header == null || header.getVisibility() != View.VISIBLE) {
+                                return;
+                            }
+                            final float stuck = Math.max(0f, y - (header.getTop() - gap));
+                            header.setTranslationY(stuck);
+                            header.setTranslationZ(1f);
+                            final View title = header.findViewById(R.id.home_title);
+                            title.setTranslationY(-stuck);
+                            title.setAlpha(Math.max(0f, 1f - stuck / header.getHeight()));
+                        });
+    }
+
     private void initSearchBarView() {
         View toolbar = findViewById(R.id.search_action_bar);
         FeatureFactory.getFeatureFactory().getSearchFeatureProvider()
@@ -584,6 +606,7 @@ public class SettingsHomepageActivity extends FragmentActivity implements
 
         // Update content background.
         findViewById(android.R.id.content).setBackgroundColor(color);
+        findViewById(R.id.homepage_collapsed_title).setBackgroundColor(color);
         // Note: app_bar_container background is intentionally left transparent (set in XML)
         // so the blurred search bar shows the scrolling content behind it.
     }

@@ -90,6 +90,7 @@ public class SettingsBaseActivity extends FragmentActivity implements CategoryHa
     protected AppBarLayout mAppBarLayout;
 
     private CollapsingToolbarDelegate mToolbarDelegate;
+    private SubpagePillHeader mPillHeader;
 
     @Override
     public CategoryMixin getCategoryMixin() {
@@ -236,8 +237,21 @@ public class SettingsBaseActivity extends FragmentActivity implements CategoryHa
                 com.android.settingslib.collapsingtoolbar.R.id.floating_toolbar);
         getToolbarDelegate().initFloatingToolbar(getApplicationContext(), toolbarLayout);
 
+        if (SettingsThemeHelper.isExpressiveTheme(getApplicationContext())
+                && !isEmbeddedWithFixedHeaderSize()) {
+            mPillHeader = new SubpagePillHeader(this);
+        }
+
         if (DEBUG_TIMING) {
             Log.d(TAG, "onCreate took " + (System.currentTimeMillis() - startTime) + " ms");
+        }
+    }
+
+    @Override
+    protected void onTitleChanged(CharSequence title, int color) {
+        super.onTitleChanged(title, color);
+        if (mPillHeader != null) {
+            mPillHeader.setTitle(title);
         }
     }
 
